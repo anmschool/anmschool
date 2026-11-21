@@ -88,6 +88,7 @@ function lcKey_(proj, name, phone) {
 
 /** 로그인용 요약본을 캐시에 미리 만들어 둠 (개인정보 원본은 넣지 않음: 해시 키 + 화면용 정보만) */
 function buildLoginCache() {
+  try { fixStewardStay1122_(); } catch (e) { console.log('청지기 숙소 구간1 재수정 건너뜀: ' + e.message); }
   try { fixStewardStay1118_(); } catch (e) { console.log('청지기 숙소 기간 건너뜀: ' + e.message); }
   try { dropTestGroup1118_(); } catch (e) { console.log('테스트 단체 삭제 건너뜀: ' + e.message); }
   try { cleanAppSheet1118_(); } catch (e) { console.log('앱 시트 정리 건너뜀: ' + e.message); }
@@ -617,4 +618,22 @@ function fixStewardStay1118_() {
   SpreadsheetApp.flush();
   PROP.setProperty('STEWARD_STAY_1118', new Date().toISOString());
   try { tg_('🛏 청지기 숙소 구간 1 → 1/6–1/9: ' + out.join(' · ')); } catch (e) {}
+}
+
+// 1118 수정은 숙소 탭 머리글이 '트랙'이라 0줄 고침 → 머리글 둘 다 보고 다시 한 번
+function fixStewardStay1122_() {
+  const PROP = PropertiesService.getScriptProperties();
+  if (PROP.getProperty('STEWARD_STAY_1122')) return;
+  const lo = openOps_().getSheetByName(T.lod), lh = lo.getRange(1, 1, 1, lo.getLastColumn()).getValues()[0].map(String);
+  const ymd = x => x instanceof Date ? Utilities.formatDate(x, 'Asia/Seoul', 'yyyy-MM-dd') : String(x).trim();
+  const ct = lh.indexOf('트랙') >= 0 ? lh.indexOf('트랙') : lh.indexOf('경배와찬양학교 구분');
+  const cs = lh.indexOf('구간'), ci = lh.indexOf('입실'), co = lh.indexOf('퇴실');
+  let n = 0;
+  if (ct >= 0 && lo.getLastRow() > 1) lo.getRange(2, 1, lo.getLastRow() - 1, lh.length).getValues().forEach((r, i) => {
+    if (String(r[ct]).trim() !== '청지기' || String(r[cs] || '1') !== '1') return;
+    if (ymd(r[ci]) === '2027-01-06' && ymd(r[co]) === '2027-01-16') { lo.getRange(i + 2, co + 1).setValue(new Date(2027, 0, 9)); n++; }
+  });
+  SpreadsheetApp.flush();
+  PROP.setProperty('STEWARD_STAY_1122', new Date().toISOString());
+  try { tg_('🛏 청지기 숙소 구간 1 → 1/6–1/9 (재수정): ' + n + '줄'); } catch (e) {}
 }
