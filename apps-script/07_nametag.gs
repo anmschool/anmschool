@@ -24,7 +24,7 @@ const NT = {
 const NT_MM = 72 / 25.4;                                   // mm → pt
 const NT_TAG = { w: 102.8, h: 90.6 };
 const NT_POS = [[0, 0], [107.2, 0], [0, 90.6], [107.2, 90.6], [0, 181.2], [107.2, 181.2]];
-const NT_HEAD = ['코드', '과정', '교회', '구분', '이름', '입금여부', '출력일', '파일'];
+const NT_HEAD = ['코드', '과정', '교회', '구분', '이름', '입금여부', '출력일', '파일', '비고'];
 
 /* ───────── 설치 (한 번) ───────── */
 
@@ -50,7 +50,18 @@ function onOpsOpen() {
 /* ───────── 실행 ───────── */
 
 function makeNewNametags() { return ntRun_('new'); }
-function autoNametags() { return ntRun_('auto'); }
+function autoNametags() {
+  try { return ntRun_('auto'); }
+  catch (e) { ntAlert_(e); throw e; }   // 실패하면 메일로 알림 (매일 01시 자동 실행이 조용히 죽는 것 방지)
+}
+
+/** 실패 알림 메일. 받는 사람: 스크립트 속성 NAMETAG_ALERT_TO (없으면 스크립트를 실행하는 계정) */
+function ntAlert_(e) {
+  try {
+    const to = PropertiesService.getScriptProperties().getProperty('NAMETAG_ALERT_TO') || Session.getEffectiveUser().getEmail();
+    MailApp.sendEmail(to, '[ANM 명찰] 자동 생성 실패', '명찰 자동 생성 중 오류가 났습니다.\n\n' + (e && e.stack || e) + '\n\n운영 시트의 [명찰] 메뉴에서 직접 다시 만들 수 있습니다.');
+  } catch (m) { console.error('알림 메일도 실패: ' + m); }
+}
 function refreshNametagTab() { ntSyncTab_(); }
 function makeAllNametags() { return ntRun_('all'); }
 
@@ -71,7 +82,7 @@ function ntRun_(mode) {
   const lock = LockService.getScriptLock(); if (!lock.tryLock(30000)) return;
   try {
     const rows = ntSyncTab_();
-    const todoAll = rows.filter(r => mode === 'all' || !r.printed);
+    const todoAll = rows.filter(r => !r.cancel && (mode === 'all' || !r.printed));
     const stamp = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd_HHmm');
     const now = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm');
     const done = {}, made = [];
@@ -107,20 +118,36 @@ function ntSyncTab_() {
   const I = { code: c('코드'), track: c('경배와찬양학교 구분'), church: c('교회'), name: c('이름'), gender: c('성별'), kind: c('구분'), pay: c('입금여부'), state: c('상태') };
   let sh = ss.getSheetByName(NT.tab);
   if (!sh) { sh = ss.insertSheet(NT.tab); sh.getRange(1, 1, 1, NT_HEAD.length).setValues([NT_HEAD]).setFontWeight('bold'); sh.setFrozenRows(1); }
+  sh.getRange(1, 1, 1, NT_HEAD.length).setValues([NT_HEAD]).setFontWeight('bold');
   const prev = {}; readTable_(sh).forEach(r => (prev[r[0]] = [r[6], r[7], r[4]]));
   const rows = v.slice(1).filter(r => {
     const code = String(r[I.code] || ''), pay = String(r[I.pay] || ''), track = String(r[I.track] || '');
-    return code && /^O/.test(pay) && track.indexOf('온라인') !== 0 && String(r[I.state] || '') !== '취소';   // 취소자는 빼고
+    if (!code || !/^O/.test(pay) || track.indexOf('온라인') === 0) return false;
+    // 취소자는 새로 만들지 않음. 다만 이미 출력한 명찰이 있으면 '회수' 표시를 위해 남겨 둠
+    return String(r[I.state] || '') !== '취소' || !!(prev[code] && prev[code][0]);
   }).map(r => {
     const tag = ntTag_(r[I.name], r[I.gender], r[I.kind], r[I.church]);
     const code = String(r[I.code]), name = String(r[I.name] || '');
     let p = prev[code] || ['', '', ''];
     if (p[2] && p[2] !== name) p = ['', '', ''];   // 이름이 바뀌면 다시 출력 대상으로
-    return { code, track: String(r[I.track]), church: String(r[I.church] || ''), name, pay: String(r[I.pay]), printed: p[0], file: p[1], tag };
+    return { code, track: String(r[I.track]), church: String(r[I.church] || ''), name, pay: String(r[I.pay]), printed: p[0], file: p[1], tag, cancel: String(r[I.state] || '') === '취소' };
   }).sort((a, b) => ntOrd_(a.track) - ntOrd_(b.track) || a.church.localeCompare(b.church, 'ko') || a.name.localeCompare(b.name, 'ko'));
   if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, NT_HEAD.length).clearContent();
-  if (rows.length) sh.getRange(2, 1, rows.length, NT_HEAD.length).setValues(rows.map(r => [r.code, r.track, r.church, r.tag.label.replace(/ /g, ''), r.name, r.pay, r.printed, r.file]));
+  if (rows.length) sh.getRange(2, 1, rows.length, NT_HEAD.length).setValues(rows.map(r => [r.code, r.track, r.church, r.tag.label.replace(/ /g, ''), r.name, r.pay, r.printed, r.file, r.cancel ? '취소 — 출력된 명찰 회수' : '']));
+  ntWaitTable_(sh, rows);
   return rows;
+}
+
+/** 오른쪽(K열~)에 트랙별 출력 대기 인원: 6명이 되면 자동 출력 */
+function ntWaitTable_(sh, rows) {
+  const c0 = NT_HEAD.length + 2;   // 한 칸 띄우고
+  const data = [['트랙', '출력 대기', '자동 출력까지']].concat(NT.order.map(t => {
+    const n = rows.filter(r => r.track === t && !r.printed && !r.cancel).length;
+    return [t, n + '명', n >= 6 ? '다음 01시에 ' + Math.floor(n / 6) * 6 + '명 출력' : (6 - n) + '명 더 필요'];
+  }));
+  sh.getRange(1, c0, 6, 3).clearContent();
+  sh.getRange(1, c0, data.length, 3).setValues(data);
+  sh.getRange(1, c0, 1, 3).setFontWeight('bold');
 }
 
 function ntOrd_(t) { const i = NT.order.indexOf(t); return i < 0 ? 99 : i; }
