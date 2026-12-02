@@ -15,6 +15,7 @@
 const NT = {
   folder: ['10_경배와찬양학교', '2027W', '06_현장·출력물', '명찰'],
   bg: '명찰배경_2027W.png',
+  base: '명찰_A4_빈틀',
   tab: '명찰',
   prefix: '2027W_명찰',
   order: ['청지기', '대학청년·일반', '미래세대', '어린이'],
@@ -162,9 +163,12 @@ function ntTemplate_(force) {
   if (id && !force && props.getProperty('NAMETAG_BG') === ver) { try { DriveApp.getFileById(id); return id; } catch (e) { /* 다시 만듦 */ } }
   if (id) { try { DriveApp.getFileById(id).setTrashed(true); } catch (e) { /* 이미 없음 */ } }
   const bg = bgFile.getBlob(), E = mm => Math.round(mm * 36000);
-  const pres = Slides.Presentations.create({ title: '명찰 템플릿 (지우지 마세요)', pageSize: { width: { magnitude: E(209.9), unit: 'EMU' }, height: { magnitude: E(297), unit: 'EMU' } } });
-  DriveApp.getFileById(pres.presentationId).moveTo(folder);
+  // Slides API는 create 때 A4 크기를 무시하고 16:9로 만들어 PDF가 가로로 잘림 → 명찰 폴더의 'A4 빈틀'(A4 세로)을 복사해서 씀
+  const baseIt = folder.getFilesByName(NT.base);
+  if (!baseIt.hasNext()) throw new Error(`명찰 폴더에 ${NT.base} 가 없습니다 (A4 세로 빈 슬라이드)`);
+  const pres = { presentationId: baseIt.next().makeCopy('명찰 템플릿 (지우지 마세요)', folder).getId() };
   const deck = SlidesApp.openById(pres.presentationId), s = deck.getSlides()[0];
+  if (Math.abs(deck.getPageWidth() - 209.9 * NT_MM) > 3) throw new Error('A4 빈틀이 A4 세로 크기가 아닙니다');
   s.getPageElements().forEach(e => e.remove());
   const P = v => v * NT_MM;
   const box = (txt, title, x, y, w, h, size, color, bold, middle) => {
