@@ -64,31 +64,38 @@ function makeBlankNametags() {
   ntNotify_(`빈 명찰 ${n}장을 만들었습니다.`, f);
 }
 
-/** mode: auto = 6명 단위로만(종이 낭비 없음) · new = 새로 입금한 사람 전부 · all = 전원. 수동은 남는 칸을 빈 명찰로 채움 */
+/** mode: auto = 트랙별로 6명 단위만(종이 낭비 없음) · new = 새로 입금한 사람 전부 · all = 전원. 수동은 남는 칸을 빈 명찰로 채움
+ *  트랙(청지기 / 대학청년·일반 / 미래세대 / 어린이)마다 파일을 따로 만듦 */
 function ntRun_(mode) {
   const lock = LockService.getScriptLock(); if (!lock.tryLock(30000)) return;
   try {
     const rows = ntSyncTab_();
-    let todo = rows.filter(r => mode === 'all' || !r.printed);
-    if (mode === 'auto') todo = todo.slice(0, Math.floor(todo.length / 6) * 6);
-    if (!todo.length) { console.log('만들 명찰 없음 (자동은 6명 이상 모일 때만)'); return; }
-    const tags = todo.map(r => r.tag);
-    while (tags.length % 6) tags.push({ label: '', name: '', church: '' });
+    const todoAll = rows.filter(r => mode === 'all' || !r.printed);
     const stamp = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd_HHmm');
-    const f = ntBuild_(tags, `${NT.prefix}_${mode === 'all' ? '전체' : '추가'}_${stamp}_${todo.length}명`);
+    const now = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm');
+    const done = {}, made = [];
+    NT.order.concat(['']).forEach(tk => {
+      let todo = todoAll.filter(r => (NT.order.indexOf(r.track) < 0 ? '' : r.track) === tk);
+      if (mode === 'auto') todo = todo.slice(0, Math.floor(todo.length / 6) * 6);
+      if (!todo.length) return;
+      const tags = todo.map(r => r.tag);
+      while (tags.length % 6) tags.push({ label: '', name: '', church: '' });
+      const f = ntBuild_(tags, `${NT.prefix}_${tk || '기타'}_${mode === 'all' ? '전체' : '추가'}_${stamp}_${todo.length}명`);
+      todo.forEach(r => (done[r.code] = f.pdf.getName()));
+      made.push(`${tk || '기타'} ${todo.length}명`);
+    });
+    if (!made.length) { console.log('만들 명찰 없음 (자동은 트랙별로 6명 이상 모일 때만)'); return; }
     // 출력일 기록
     const sh = openOps_().getSheetByName(NT.tab), v = sh.getRange(2, 1, Math.max(1, sh.getLastRow() - 1), NT_HEAD.length).getValues();
-    const done = {}; todo.forEach(r => (done[r.code] = 1));
-    const now = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm');
-    v.forEach(r => { if (done[r[0]]) { r[6] = now; r[7] = f.pdf.getName(); } });
+    v.forEach(r => { if (done[r[0]]) { r[6] = now; r[7] = done[r[0]]; } });
     sh.getRange(2, 1, v.length, NT_HEAD.length).setValues(v);
-    ntNotify_(`명찰 ${todo.length}명을 만들었습니다.`, f);
+    ntNotify_(`명찰을 만들었습니다: ${made.join(' · ')}`, null);
   } finally { lock.releaseLock(); }
 }
 
 function ntNotify_(msg, f) {
-  console.log(msg + ' ' + f.pdf.getUrl());
-  try { SpreadsheetApp.getUi().alert(msg + '\n\nPDF: ' + f.pdf.getName() + '\n(06_현장·출력물 / 명찰 폴더)'); } catch (e) { /* 트리거 실행 */ }
+  console.log(msg + (f ? ' ' + f.pdf.getUrl() : ''));
+  try { SpreadsheetApp.getUi().alert(msg + (f ? '\n\nPDF: ' + f.pdf.getName() : '') + '\n(06_현장·출력물 / 명찰 폴더, 트랙별 파일)'); } catch (e) { /* 트리거 실행 */ }
 }
 
 /* ───────── 명찰 탭: 입금 완료자 목록 (출력일 유지) ───────── */
