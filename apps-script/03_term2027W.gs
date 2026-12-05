@@ -37,14 +37,15 @@ OPS_TABS[T.cfg] = ['항목', '값', '설명'];
 OPS_TABS[T.trk] = ['트랙', '코드 키워드', '폼 선택지에 들어가는 말 (+로 AND)', '형태', '계좌', '입실1', '퇴실1', '입실2', '퇴실2'];
 OPS_TABS[T.fee] = ['트랙', '요율', '선등록', '일반등록'];
 OPS_TABS[T.reg] = [
-  // A~Z 입력 구역 (스크립트는 빈 칸만 채움)
-  '코드', '경배와찬양학교 구분', '교회', '이름', '성별', '구분', '직분', '생년월일', 'E-mail', '연락처', '주소',
-  '훈련비', '선등록', '타임스탬프', '단체ID', '등록경로', '기존 훈련', '학교', '학과', '학년', '직장', '기도제목',
-  '계좌', '교회코드', 'DB개인코드', '원본',
-  // AA~AE 자동 (수식)
+  // A~I 기본 정보 (입력)
+  '코드', '경배와찬양학교 구분', '교회', '이름', '성별', '구분', '생년월일', '연락처', '훈련비',
+  // J~N 자동 (수식) — 초록
   '입금액', '단체 훈련비', '단체 입금', '입금여부', '숙소배정',
-  // AF~ 사람
-  '상태', '현장등록 확인여부', '등록 문자 발송', '비고'];
+  // O~R 사람 — 주황
+  '상태', '현장등록 확인여부', '등록 문자 발송', '비고',
+  // S~ 나머지 입력 (스크립트는 빈 칸만 채움)
+  '직분', 'E-mail', '주소', '선등록', '타임스탬프', '단체ID', '등록경로', '기존 훈련', '학교', '학과', '학년', '직장', '기도제목',
+  '계좌', '교회코드', 'DB개인코드', '원본'];
 OPS_TABS[T.fin] = ['날짜', '입금자명', '입금액', '계좌', '대상 코드', '구분', '비고', '입력자', '입력일', '반영액', '등록확인'];
 OPS_TABS[T.grp] = ['단체ID', '타임스탬프', '교회/단체명', '경배와찬양학교 구분', '교역자명', '교역자 참석', '교역자 연락처', '인솔자명', '인솔자 연락처',
   'E-mail', '신청 파일', '처리 결과', '원본', '총 인원 수', '총 훈련비 합계', '현재 입금 총액', '단체별 입금 완료 여부'];
@@ -57,7 +58,13 @@ OPS_TABS[T.dash] = [];
 OPS_TABS[T.log] = ['시각', '원본행', '결과', '내용'];
 OPS_TABS[T.chk] = ['구분', '항목', '내용', '기한', '담당', '완료', '메모'];
 
-const REG_INPUT_COLS = 26;   // A~Z
+const REG_W = OPS_TABS[T.reg].length;
+// 스크립트가 절대 쓰지 않는 열 (수식·사람 입력)
+const REG_NOWRITE = ['입금액', '단체 훈련비', '단체 입금', '입금여부', '숙소배정', '상태', '현장등록 확인여부', '등록 문자 발송', '비고'];
+const REG_SEGS = [];  // 스크립트가 쓰는 연속 구간 [시작, 끝) — 지금은 A~I, S~
+OPS_TABS[T.reg].forEach((h, i) => { if (REG_NOWRITE.indexOf(h) > -1) return; const l = REG_SEGS[REG_SEGS.length - 1]; if (l && l[1] === i) l[1]++; else REG_SEGS.push([i, i + 1]); });
+function regRead_(reg, row, n) { return reg.getRange(row, 1, n, REG_W).getValues(); }
+function regWrite_(reg, row, v) { REG_SEGS.forEach(([a, b]) => reg.getRange(row, a + 1, v.length, b - a).setValues(v.map(r => r.slice(a, b)))); }
 const COL = {}; OPS_TABS[T.reg].forEach((h, i) => (COL[h] = i)); // 0-based
 // 코드 안에서 쓰는 별칭
 COL.트랙 = COL['경배와찬양학교 구분']; COL.이메일 = COL['E-mail']; COL.제출일시 = COL['타임스탬프'];
@@ -192,7 +199,7 @@ function installFormulas_(ss) {
   const reg = ss.getSheetByName(T.reg);
   const R = (c) => L_(T.reg, c);
   reg.getRange(R('입금액') + '1').setFormula(F_('={"입금액";ARRAYFORMULA(IF(<reg:코드>="",,SUMIF([fin:대상 코드],<reg:코드>,[fin:반영액])))}'));
-  reg.getRange(R('단체 훈련비') + '1').setFormula(F_('={"단체 훈련비";ARRAYFORMULA(IF((<reg:코드>="")+(<reg:단체ID>=""),,SUMIFS(<reg:훈련비>,<reg:단체ID>,<reg:단체ID>,<reg:상태>,"<>취소")))}'));
+  reg.getRange(R('단체 훈련비') + '1').setFormula(F_('={"단체 훈련비";ARRAYFORMULA(IF((<reg:코드>="")+(<reg:단체ID>=""),,SUMIF(<reg:단체ID>&IF(<reg:상태>="취소","#취소",""),<reg:단체ID>,<reg:훈련비>)))}'));  // SUMIFS는 ARRAYFORMULA 안에서 0이 나와서 SUMIF로
   reg.getRange(R('단체 입금') + '1').setFormula(F_('={"단체 입금";ARRAYFORMULA(IF((<reg:코드>="")+(<reg:단체ID>=""),,SUMIF([fin:대상 코드],<reg:단체ID>,[fin:반영액])+SUMIF(<reg:단체ID>,<reg:단체ID>,<reg:입금액>)))}'));
   reg.getRange(R('입금여부') + '1').setFormula(F_('={"입금여부";ARRAYFORMULA(IF(<reg:코드>="",,IF(<reg:상태>="취소","취소",IF(<reg:훈련비>="","금액 확인",' +
     'IF(<reg:단체ID>="",IF(<reg:입금액>>=<reg:훈련비>,"O",IF(<reg:입금액>>0,"부분","미납")),IF(<reg:단체 입금>>=<reg:단체 훈련비>,"O (단체)",IF(<reg:단체 입금>>0,"부분 (단체)","미납 (단체)")))))))}'));
@@ -206,7 +213,7 @@ function installFormulas_(ss) {
 
   const grp = ss.getSheetByName(T.grp);
   grp.getRange(L_(T.grp, '총 인원 수') + '1').setFormula(F_('={"총 인원 수";ARRAYFORMULA(IF(<grp:단체ID>="",,COUNTIFS([reg:단체ID],<grp:단체ID>,[reg:상태],"<>취소")))}'));
-  grp.getRange(L_(T.grp, '총 훈련비 합계') + '1').setFormula(F_('={"총 훈련비 합계";ARRAYFORMULA(IF(<grp:단체ID>="",,SUMIFS([reg:훈련비],[reg:단체ID],<grp:단체ID>,[reg:상태],"<>취소")))}'));
+  grp.getRange(L_(T.grp, '총 훈련비 합계') + '1').setFormula(F_('={"총 훈련비 합계";ARRAYFORMULA(IF(<grp:단체ID>="",,SUMIF([reg:단체ID]&IF([reg:상태]="취소","#취소",""),<grp:단체ID>,[reg:훈련비])))}'));
   grp.getRange(L_(T.grp, '현재 입금 총액') + '1').setFormula(F_('={"현재 입금 총액";ARRAYFORMULA(IF(<grp:단체ID>="",,SUMIF([fin:대상 코드],<grp:단체ID>,[fin:반영액])+SUMIF([reg:단체ID],<grp:단체ID>,[reg:입금액])))}'));
   grp.getRange(L_(T.grp, '단체별 입금 완료 여부') + '1').setFormula(F_('={"단체별 입금 완료 여부";ARRAYFORMULA(IF(<grp:단체ID>="",,IF(<grp:총 인원 수>=0,"명단 없음",' +
     'IF(<grp:현재 입금 총액>>=<grp:총 훈련비 합계>,"O",IF(<grp:현재 입금 총액>>0,"미납 ("&TEXT(<grp:총 훈련비 합계>-<grp:현재 입금 총액>,"#,##0")&"원)","미납")))))}'));
@@ -442,7 +449,7 @@ function syncResponses() {
       }
     }
     const reg = ss.getSheetByName(T.reg);
-    if (newRegs.length) reg.getRange(lastInputRow_(reg) + 1, 1, newRegs.length, REG_INPUT_COLS).setValues(newRegs);
+    if (newRegs.length) regWrite_(reg, lastInputRow_(reg) + 1, newRegs);
     if (newGroups.length) { const g = ss.getSheetByName(T.grp); g.getRange(lastFilled_(g, 1) + 1, 1, newGroups.length, 13).setValues(newGroups); }
     if (logs.length) { const l = ss.getSheetByName(T.log); l.getRange(lastFilled_(l, 1) + 1, 1, logs.length, 4).setValues(logs); }
 
@@ -468,7 +475,7 @@ function syncResponses() {
 function loadCtx_(ss) {
   const reg = ss.getSheetByName(T.reg);
   const n = lastInputRow_(reg) - 1;
-  const regRows = n > 0 ? reg.getRange(2, 1, n, REG_INPUT_COLS).getValues() : [];
+  const regRows = n > 0 ? regRead_(reg, 2, n) : [];
   const logSh = ss.getSheetByName(T.log);
   const done = {};
   readTable_(logSh).forEach(r => { if (r[1]) done[r[1]] = 1; });
@@ -556,8 +563,8 @@ function buildRegRow_(p, gid, track, ctx) {
   const code = ctx.term + '-' + key + '-' + String(ctx.seq[key]).padStart(4, '0');
   const pre = isPre_(p.제출일시, ctx.deadline);
   const fee = track ? calcFee_(track[0], p.구분, pre, ctx.fees) : '';
-  const r = new Array(REG_INPUT_COLS).fill('');
-  Object.keys(p).forEach(h => { if (COL[h] !== undefined && COL[h] < REG_INPUT_COLS) r[COL[h]] = p[h]; });
+  const r = new Array(REG_W).fill('');
+  Object.keys(p).forEach(h => { if (COL[h] !== undefined && REG_NOWRITE.indexOf(h) < 0) r[COL[h]] = p[h]; });
   r[COL.코드] = code; r[COL.단체ID] = gid; r[COL.선등록] = pre ? 'O' : 'X'; r[COL.훈련비] = fee; r[COL.계좌] = track ? track[4] : '';
   return r;
 }
@@ -566,7 +573,7 @@ function fillManualRows_(ss, ctx) {
   const reg = ss.getSheetByName(T.reg);
   const n = lastInputRow_(reg) - 1;
   if (n < 1) return 0;
-  const rg = reg.getRange(2, 1, n, REG_INPUT_COLS), v = rg.getValues();
+  const v = regRead_(reg, 2, n);
   let changed = 0;
   v.forEach(r => {
     if (!str_(r[COL.이름])) return;
@@ -587,7 +594,7 @@ function fillManualRows_(ss, ctx) {
     if (r[COL.연락처] !== '' && typeof r[COL.연락처] === 'number') { r[COL.연락처] = normPhone_(r[COL.연락처]).phone; c = true; }
     if (c) changed++;
   });
-  if (changed) rg.setValues(v);
+  if (changed) regWrite_(reg, 2, v);
   ctx.regRows = v;
   return changed;
 }
@@ -618,7 +625,7 @@ function syncToDb_(ss, ctx) {
   const reg = ss.getSheetByName(T.reg);
   const n = lastInputRow_(reg) - 1;
   if (n < 1) return 0;
-  const rg = reg.getRange(2, 1, n, REG_INPUT_COLS), v = rg.getValues();
+  const v = regRead_(reg, 2, n);
   const todo = v.filter(r => r[COL.코드] && r[COL.이름] && !r[COL.DB개인코드]);
   if (!todo.length) return 0;
   const db = openDb_();
@@ -628,7 +635,7 @@ function syncToDb_(ss, ctx) {
   if (res.newChurches.length) shC.getRange(lastFilled_(shC, 1) + 1, 1, res.newChurches.length, res.newChurches[0].length).setValues(res.newChurches);
   if (res.newPeople.length) shP.getRange(lastFilled_(shP, 1) + 1, 1, res.newPeople.length, res.newPeople[0].length).setValues(res.newPeople);
   if (res.newAttend.length) shA.getRange(lastFilled_(shA, 1) + 1, 1, res.newAttend.length, res.newAttend[0].length).setValues(res.newAttend);
-  rg.setValues(v); // 교회코드·DB개인코드 채워진 v
+  regWrite_(reg, 2, v); // 교회코드·DB개인코드 채워진 v
   return res.newAttend.length;
 }
 
@@ -832,11 +839,11 @@ function lastFilled_(sh, c) {
   return 1;
 }
 
-/** 등록 탭 입력 구역(A~Z)에서 마지막으로 값이 있는 행 */
+/** 등록 탭 입력 구역(수식·체크박스 열 제외)에서 마지막으로 값이 있는 행 */
 function lastInputRow_(reg) {
   const n = reg.getLastRow(); if (n < 2) return 1;
-  const v = reg.getRange(1, 1, n, REG_INPUT_COLS).getValues();
-  for (let i = v.length - 1; i >= 0; i--) if (v[i].some(x => x !== '')) return i + 1;
+  const v = regRead_(reg, 1, n);
+  for (let i = v.length - 1; i >= 0; i--) if (REG_SEGS.some(([a, b]) => v[i].slice(a, b).some(x => x !== ''))) return i + 1;
   return 1;
 }
 

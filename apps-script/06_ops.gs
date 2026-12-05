@@ -297,7 +297,7 @@ function purgeTest2027W() {
   };
   // 1) 등록: 지우기 전에 원본행·개인코드·교회코드 모아 두기
   const reg = ss.getSheetByName(T.reg);
-  const rv = reg.getRange(2, 1, Math.max(1, reg.getLastRow() - 1), REG_INPUT_COLS).getValues();
+  const rv = reg.getRange(2, 1, Math.max(1, reg.getLastRow() - 1), REG_W).getValues();
   const srcs = {}, pcs = {}, ccs = {}, keepP = {}, keepC = {};
   rv.forEach(r => {
     if (codes[r[COL.코드]]) { srcs[r[COL.원본]] = 1; if (r[COL.DB개인코드]) pcs[r[COL.DB개인코드]] = 1; if (r[COL.교회코드]) ccs[r[COL.교회코드]] = 1; }
