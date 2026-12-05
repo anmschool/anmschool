@@ -1,10 +1,10 @@
 /**
- * 07_nametag.gs — 명찰 자동 생성 (입금 완료자만)
+ * 07_nametag.gs — 명찰 자동 생성 (등록한 현장 참가자 전원 · 취소 제외)
  *
  * 처음 한 번: setupNametag() 실행 → 템플릿 슬라이드 생성 · 운영 시트 메뉴 · 매일 밤 자동 생성 트리거
  * 이후:
- *   - 매일 01시: 새로 입금 완료된 사람이 6명(A4 한 장) 이상 모이면 6의 배수만큼만 PDF 생성. 남는 사람은 다음으로 넘김
- *   - 운영 시트 메뉴 [명찰]: 새로 입금한 사람만(남은 칸은 빈 명찰) / 전체 다시 / 빈 명찰
+ *   - 매일 01시: 새로 등록된 사람이 6명(A4 한 장) 이상 모이면 6의 배수만큼만 PDF 생성. 남는 사람은 다음으로 넘김
+ *   - 운영 시트 메뉴 [명찰]: 새로 등록한 사람만(남은 칸은 빈 명찰) / 전체 다시 / 빈 명찰
  * 결과: 2027W/06_현장·출력물/명찰 폴더에 PDF(인쇄용) + 슬라이드(수정용). 운영 시트 '명찰' 탭에 출력일 기록
  *
  * 디자인: 바뀌지 않는 부분(배경·행사명·주제·하단 문구·흰 판)은 '명찰배경_2027W.png' 한 장.
@@ -40,7 +40,7 @@ function setupNametag() {
 
 function onOpsOpen() {
   SpreadsheetApp.getUi().createMenu('명찰')
-    .addItem('새로 입금한 사람만 만들기', 'makeNewNametags')
+    .addItem('새로 등록한 사람만 만들기', 'makeNewNametags')
     .addItem('전체 다시 만들기', 'makeAllNametags')
     .addItem('빈 명찰 만들기…', 'makeBlankNametags')
     .addSeparator().addItem('명찰 탭 새로고침', 'refreshNametagTab')
@@ -75,7 +75,7 @@ function makeBlankNametags() {
   ntNotify_(`빈 명찰 ${n}장을 만들었습니다.`, f);
 }
 
-/** mode: auto = 트랙별로 6명 단위만(종이 낭비 없음) · new = 새로 입금한 사람 전부 · all = 전원. 수동은 남는 칸을 빈 명찰로 채움
+/** mode: auto = 트랙별로 6명 단위만(종이 낭비 없음) · new = 새로 등록한 사람 전부 · all = 전원. 수동은 남는 칸을 빈 명찰로 채움
  *  트랙(청지기 / 대학청년·일반 / 미래세대 / 어린이)마다 파일을 따로 만듦 */
 function ntRun_(mode) {
   const lock = LockService.getScriptLock(); if (!lock.tryLock(30000)) return;
@@ -109,7 +109,7 @@ function ntNotify_(msg, f) {
   try { SpreadsheetApp.getUi().alert(msg + (f ? '\n\nPDF: ' + f.pdf.getName() : '') + '\n(06_현장·출력물 / 명찰 폴더, 트랙별 파일)'); } catch (e) { /* 트리거 실행 */ }
 }
 
-/* ───────── 명찰 탭: 입금 완료자 목록 (출력일 유지) ───────── */
+/* ───────── 명찰 탭: 등록자 목록 (출력일 유지) ───────── */
 
 function ntSyncTab_() {
   const ss = openOps_(), reg = ss.getSheetByName(T.reg);
@@ -120,8 +120,9 @@ function ntSyncTab_() {
   sh.getRange(1, 1, 1, NT_HEAD.length).setValues([NT_HEAD]).setFontWeight('bold');
   const prev = {}; readTable_(sh).forEach(r => (prev[r[0]] = [r[6], r[7], r[4]]));
   const rows = v.slice(1).filter(r => {
-    const code = String(r[I.code] || ''), pay = String(r[I.pay] || ''), track = String(r[I.track] || '');
-    if (!code || !/^O/.test(pay) || track.indexOf('온라인') === 0) return false;
+    // 입금 여부와 관계없이 등록한 현장 참가자 전원 (2026-12-05 변경)
+    const code = String(r[I.code] || ''), track = String(r[I.track] || '');
+    if (!code || !String(r[I.name] || '').trim() || track.indexOf('온라인') === 0) return false;
     // 취소자는 새로 만들지 않음. 다만 이미 출력한 명찰이 있으면 '회수' 표시를 위해 남겨 둠
     return String(r[I.state] || '') !== '취소' || !!(prev[code] && prev[code][0]);
   }).map(r => {
