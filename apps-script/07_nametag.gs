@@ -57,10 +57,9 @@ function autoNametags() {
 
 /** 실패 알림 메일. 받는 사람: 스크립트 속성 NAMETAG_ALERT_TO (없으면 스크립트를 실행하는 계정) */
 function ntAlert_(e) {
-  try {
-    const to = PropertiesService.getScriptProperties().getProperty('NAMETAG_ALERT_TO') || Session.getEffectiveUser().getEmail();
-    MailApp.sendEmail(to, '[ANM 명찰] 자동 생성 실패', '명찰 자동 생성 중 오류가 났습니다.\n\n' + (e && e.stack || e) + '\n\n운영 시트의 [명찰] 메뉴에서 직접 다시 만들 수 있습니다.');
-  } catch (m) { console.error('알림 메일도 실패: ' + m); }
+  // 텔레그램 알림 (06 alert_) — 메일 권한을 새로 받지 않도록
+  try { alert_('명찰 자동 생성', String(e && e.message || e) + '\n운영 시트 [명찰] 메뉴에서 다시 만들 수 있습니다.'); }
+  catch (m) { console.error('알림도 실패: ' + m); }
 }
 function refreshNametagTab() { ntSyncTab_(); }
 function makeAllNametags() { return ntRun_('all'); }
