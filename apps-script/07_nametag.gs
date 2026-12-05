@@ -185,7 +185,7 @@ function ntTemplate_(force) {
   const props = PropertiesService.getScriptProperties(), id = props.getProperty('NAMETAG_TPL');
   const folder = ntFolder_(), bgIt = folder.getFilesByName(NT.bg);
   if (!bgIt.hasNext()) throw new Error(`명찰 폴더에 ${NT.bg} 가 없습니다`);
-  const bgFile = bgIt.next(), ver = bgFile.getId() + '@' + bgFile.getLastUpdated().getTime();
+  const bgFile = bgIt.next(), ver = bgFile.getId() + '@' + bgFile.getLastUpdated().getTime() + '|A4';  // |A4: 예전 16:9 템플릿은 다시 만들게
   // 배경 그림이 바뀌면 템플릿을 새로 만듦
   if (id && !force && props.getProperty('NAMETAG_BG') === ver) { try { DriveApp.getFileById(id); return id; } catch (e) { /* 다시 만듦 */ } }
   if (id) { try { DriveApp.getFileById(id).setTrashed(true); } catch (e) { /* 이미 없음 */ } }
