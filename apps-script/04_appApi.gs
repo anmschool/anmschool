@@ -475,7 +475,10 @@ function apiRegister_(b) {
     const ss = SpreadsheetApp.openById(proj.opsId);
     const sh = ensureWebTab_(ss);
     const row = buildWebRow_(f, new Date(), b.lang);
-    const at = sh.getLastRow() + 1;
+    // 맨 아래 줄을 비워도 줄 번호(W행·접수번호)를 다시 쓰지 않도록 지금까지 쓴 가장 큰 줄을 기억
+    const props = PropertiesService.getScriptProperties(), hk = 'WEB_LAST_ROW_' + proj.id;
+    const at = Math.max(sh.getLastRow(), Number(props.getProperty(hk) || 0)) + 1;
+    props.setProperty(hk, String(at));
     const receipt = proj.id + '-W' + String(at - 1).padStart(4, '0');
     row[0] = receipt;
     sh.getRange(at, 1, 1, row.length).setValues([row]);
