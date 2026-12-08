@@ -52,7 +52,7 @@ const ABOUT: { en: string; kr: L; img?: string; verse?: L; ref?: L; body: L[]; i
       zh: "每周六下午4:00 · 西冰库敬拜赞美训练院（首尔龙山区西冰库路59街21-2）" },
   },
   {
-    en: "Grand Celebration", kr: { ko: "큰잔치", en: "Grand Celebration", zh: "大聚会" },
+    en: "Grand Celebration", kr: { ko: "큰잔치", en: "Grand Celebration", zh: "大聚会" }, img: "/images/about/6.jpg",
     body: [
       { ko: "청년·청소년·어린이와 가정, 지역 교회를 초청해 하나님을 높이는 선교 축제입니다. 나라와 민족을 위해 중보하며 장애인과 함께하는 모임, 성탄절·부활절 큰잔치 등을 이어 왔습니다.",
         en: "A mission festival that exalts God, inviting young adults, teenagers, children, families and local churches. We have interceded for our nation and peoples, and held gatherings with people with disabilities as well as Christmas and Easter celebrations.",
