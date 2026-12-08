@@ -6,7 +6,7 @@ import type { Me } from "../types";
 import { CopyButton, Footer, Icon, LangToggle, SiteNav, Skeleton, todayIso, useContent, useMe, useSeason } from "../ui";
 import { forTrack, payView } from "./shared";
 
-const SLIDES = [1, 2, 3, 4, 5].map(n => `/images/slides/${n}.jpg`);
+const SLIDES = [...[1, 2, 3, 4, 5].map(n => `/images/slides/${n}.jpg`), "/images/about/6.jpg"];
 
 /** 현장 사진 슬라이드: 5초마다 자동으로 넘어가고, 점·좌우 스와이프로 직접 넘길 수 있음. 모션 줄이기 설정이면 자동 넘김 없음 */
 function Slides() {
