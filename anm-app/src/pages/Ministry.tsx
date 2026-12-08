@@ -16,6 +16,7 @@ export default function Ministry() {
     <div className="app">
       <Head label={({ 경배와찬양학교: "Worship & Praise School", 예배: "Weekly Worship", 큰잔치: "Great Celebration", 훈련: "Training" } as Record<string, string>)[p.kind] ?? "Ministry"} title={p.title} back="/notices" />
       <main className="body">
+        {p.kind === "큰잔치" && <img className="min-img" src="/images/about/6.jpg" alt="" loading="lazy" />}
         {!p.about && (p.subtitle || p.start || p.venue) && (
           <dl className="rows">
             {p.subtitle && <><dt>{t("theme")}</dt><dd>{p.subtitle}</dd></>}
