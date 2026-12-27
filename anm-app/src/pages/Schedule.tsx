@@ -28,14 +28,38 @@ const nowKst = () => {
   return { date: t.toISOString().slice(0, 10), min: m(hm) };
 };
 
+/** 2027W 브로셔 일정표 아래 참고글. 어린이는 일정이 확정되면 추가 */
+const NOTES: { season: string; tables: string[]; label: Record<Lang, string>; items: Record<Lang, string[]> } = {
+  season: "2027W", tables: ["t-youth", "t-teen"],
+  label: { ko: "참고", en: "Note", zh: "说明" },
+  items: {
+    ko: [
+      "경배와찬양에서는 ‘침묵기도’를 ‘성경통독 말씀묵상’으로, ‘주제 강의’를 ‘청지기의 삶과 고난의 축복’으로, ‘특별 강의’를 ‘가나안 전쟁을 모르는 세대’로, ‘선교 특강’을 ‘만국을 향하여’로, ‘저녁 집회’를 ‘저녁 성회’로 부릅니다.",
+      "경배와찬양학교의 첫 아침 일정인 침묵기도는 공식적으로 08:00입니다. 그러나 개인적으로 오전 06:00부터 개인 기도로 시작하도록 격려합니다. 특별히 하나님의 임재를 경험하기 위하여 목마름으로 개인 기도 시간을 많이 할애하시기를 소망합니다. 본당에 언제든지 와서 개인적으로 부르짖는 기도를 많이 하십시오. 개인적인 대화는 본당 밖 로비를 사용해 주시기를 바랍니다.",
+      "경배와찬양학교의 강조점은 예수 그리스도의 부활의 증인으로 살기 위하여 십자가에 달리신 예수님의 고난을 실감나게 경험하는 것입니다. 하나님의 성령이 모든 훈련생들에게 부어지도록 사모하며 기도하십시오. 일정표 시간에 대하여 참고를 하시되 성령의 인도하심에 따라 일정 시간이 조율될 수도 있습니다.",
+    ],
+    en: [
+      "At All Nations Worship & Praise, we call silent prayer “Bible Reading and Meditation,” the theme lecture “The Life of a Steward and the Blessing of Suffering,” the special lecture “The Generation That Did Not Know the War of Canaan,” the mission lecture “Toward All Nations,” and the evening meeting “Evening Celebration.”",
+      "Silent prayer, the first morning session, officially begins at 08:00. We encourage you, however, to begin with personal prayer from 06:00. We hope you will thirst for God’s presence and give much time to personal prayer. Come to the main chapel at any time and cry out to God. Please use the lobby outside the chapel for personal conversations.",
+      "The emphasis of the school is to experience vividly the suffering of Jesus on the cross, so that we may live as witnesses of the resurrection of Jesus Christ. Please long and pray for the Holy Spirit to be poured out on every trainee. Use the times in the schedule as a guide; they may be adjusted as the Holy Spirit leads.",
+    ],
+    zh: [
+      "在敬拜赞美，我们把“静默祷告”称为“通读圣经与默想”，把“主题讲座”称为“管家的生活与苦难的祝福”，把“特别讲座”称为“不认识迦南战争的世代”，把“宣教特讲”称为“迈向万国”，把“晚间聚会”称为“晚间圣会”。",
+      "早晨的第一项日程静默祷告正式开始时间为08:00，但我们鼓励大家从06:00起先以个人祷告开始。盼望大家渴慕经历神的同在，多花时间个人祷告。请随时来到主堂，向神呼求祷告。个人交谈请使用主堂外的大厅。",
+      "敬拜赞美学校的重点，是真切地经历耶稣在十字架上所受的苦难，好使我们活出耶稣基督复活见证人的生命。请渴慕并祷告，愿神的圣灵浇灌每一位学员。日程表的时间供参考，可能会随圣灵的带领有所调整。",
+    ],
+  },
+};
+
 type Cell = { text: string; note?: string; rs: number; cs: number; quiet: boolean; a: number; b: number };
 /** 행 = 끝 시각이 있는 일정의 경계. 끝이 없는 일정(귀가·모임)은 시작이 든 행에. 같은 일정은 가로·세로로, 빈 칸은 세로로 합친다 */
 function build(items: Item[]) {
   const days = Array.from(new Set(items.map(x => x.date))).sort();
   const bs = Array.from(new Set(items.filter(x => x.end).flatMap(x => [x.start, x.end!]))).sort((a, b) => m(a) - m(b));
-  const rows = bs.map((s, i) => [s, bs[i + 1] ?? bs[0]] as const);
   const at = (d: string, a: number, b: number) =>
     items.find(x => x.date === d && m(x.start) >= a && m(x.start) < b) ?? items.find(x => x.date === d && x.end && m(x.start) < a && m(x.end) > a);
+  const rows = bs.map((s, i) => [s, bs[i + 1] ?? bs[0]] as const)
+    .filter(([s, e]) => { const a = m(s), b = e === bs[0] ? m(e) + 1440 : m(e); return days.some(d => at(d, a, b)); });   // 일정이 없는 시간대는 줄을 만들지 않음
   const g = rows.map(([s, e]) => { const a = m(s), b = e === bs[0] ? m(e) + 1440 : m(e); return days.map(d => at(d, a, b)); });
   const span = rows.map(([s, e]) => [m(s), e === bs[0] ? m(e) + 1440 : m(e)] as const);
   const cover = g.map(r => r.map(() => false));
@@ -118,6 +142,11 @@ export default function Schedule() {
                       </tbody>
                     </table>
                   </div>
+                  {s?.id === NOTES.season && NOTES.tables.includes(tb.id) && (
+                    <dl className="tt-ref">
+                      {NOTES.items[lang].map((x, i) => <div key={i}><dt>{NOTES.label[lang]} {i + 1}</dt><dd>{x}</dd></div>)}
+                    </dl>
+                  )}
                 </section>
               );
             })}
