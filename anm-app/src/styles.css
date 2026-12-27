@@ -638,6 +638,10 @@ html[lang="en"] :is(h1, h2, h3, .gidx-a, .gidx-h, .gidx-m .chip, .pl-nav a)::fir
 /* 시간표 표 — 홍보물 시간표와 같은 규칙 (프로그램이 바뀌면 진한 선, 시간만 나뉘면 연한 선) */
 .tt-sec .sub { margin: -8px 0 0; }
 .tt-sec h2 .mine { margin-left: 10px; vertical-align: 3px; }
+.tt-ref { margin: 24px 0 0; font: 400 14px/1.7 var(--sans); color: var(--ink); word-break: keep-all; }
+.tt-ref > div + div { margin-top: 14px; }
+.tt-ref dt { font-weight: 600; color: var(--wine); }
+.tt-ref dd { margin: 2px 0 0; }
 .tt-wrap { overflow-x: auto; margin: 0; padding: 0; -webkit-overflow-scrolling: touch; }
 .tt { width: 100%; min-width: 560px; border-collapse: collapse; table-layout: fixed; font: 400 13px/1.4 var(--sans); color: var(--ink); }
 .tt th, .tt td { font-family: var(--sans); letter-spacing: normal; text-transform: none; white-space: normal; overflow-wrap: anywhere; padding: 9px 6px; text-align: center; vertical-align: middle; border-bottom: 1px solid #aba1a5; border-right: 1px solid #d3cbce; word-break: keep-all; }
